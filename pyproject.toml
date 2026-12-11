@@ -61,6 +61,9 @@ Repository = "https://github.com/NOWUM/peakshaving-analyzer"
 exclude = ["data*", "examples*", "docker_configs*"]
 include = ["peakshaving_analyzer*", "psa_cli*"]
 
+[tool.setuptools.package-data]
+peakshaving_analyzer = ["config.example.yml"]
+
 [tool.ruff]
 line-length = 120
 

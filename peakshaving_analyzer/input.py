@@ -1,4 +1,5 @@
 import calendar
+import dataclasses
 import logging
 from datetime import datetime
 from io import BytesIO
@@ -14,6 +15,26 @@ from peakshaving_analyzer.config import Config
 
 log = logging.getLogger(__name__)
 
+# keys only used by the loaders to read in timeseries, removed before creating the Config
+INPUT_ONLY_KEYS = [
+    "timestamp_column",
+    "consumption_file_path",
+    "consumption_value_column",
+    "price_file_path",
+    "price_value_column",
+    "existing_pv_file_path",
+    "existing_pv_value_column",
+    "new_pv_file_path",
+    "new_pv_value_column",
+]
+
+# keys created internally by the loaders, removed before creating the Config
+INTERNAL_KEYS = [
+    "leap_year",
+    "assumed_year",
+    "config_dir",
+]
+
 
 def load_yaml_config(config_file_path: Path | str, test_mode: bool = False) -> Config:
     config_path = Path(config_file_path)
@@ -22,6 +43,8 @@ def load_yaml_config(config_file_path: Path | str, test_mode: bool = False) -> C
     with open(config_path) as file:
         data = yaml.safe_load(file)
         log.info("Configuration file loaded")
+
+    _check_unknown_keys(data)
 
     # set log level according to flag
     if data.get("verbose", True):
@@ -151,6 +174,15 @@ def load_oeds_config(
     _remove_unused_keys(data)
 
     return Config(**data)
+
+
+def _check_unknown_keys(data):
+    allowed_keys = {field.name for field in dataclasses.fields(Config)} | set(INPUT_ONLY_KEYS)
+    unknown_keys = sorted(set(data) - allowed_keys)
+    if unknown_keys:
+        msg = f"Unknown configuration parameter(s): {', '.join(unknown_keys)}. "
+        msg += "Please check for typos or renamed parameters (see config.example.yml)."
+        raise ValueError(msg)
 
 
 def _check_minimum_inputs(data):
@@ -314,7 +346,7 @@ def _read_price_timeseries(data):
     log.info("Reading price timeseries from CSV file.")
     df = pd.read_csv(data["price_file_path"])
     df.rename(
-        columns={data.get("price_value_column", "value"): "grid"},
+        columns={data.get("price_value_column") or "value": "grid"},
         inplace=True,
     )
     df["consumption_site"] = 0
@@ -336,7 +368,7 @@ def _load_pv_timeseries(data):
     if data.get("pv_system_already_exists"):
         # load from CSV if provided
         if data.get("existing_pv_file_path"):
-            pv_gen = pd.read_csv(data["existing_pv_file_path"])[data.get("existing_pv_value_column", "value")]
+            pv_gen = pd.read_csv(data["existing_pv_file_path"])[data.get("existing_pv_value_column") or "value"]
             pv_gen.rename("consumption_site", inplace=True)
             data["existing_pv_size_kwp"] = pv_gen.max()  # set existing system size
             pv_gen = pv_gen / pv_gen.max()  # scale to values from 0 to 1
@@ -362,7 +394,7 @@ def _load_pv_timeseries(data):
     if data.get("allow_additional_pv"):
         # load from csv if provided
         if data.get("new_pv_file_path"):
-            pv_gen = pd.read_csv(data["new_pv_file_path"])[data.get("new_pv_value_column", "value")]
+            pv_gen = pd.read_csv(data["new_pv_file_path"])[data.get("new_pv_value_column") or "value"]
             pv_gen.rename("consumption_site", inplace=True)
             log.info("existing pv generation timeseries loaded")
 
@@ -534,20 +566,6 @@ def _remove_unused_keys(data):
     Remove unused keys from the data dictionary.
     """
     log.info("Removing unused keys from data.")
-    keys_to_remove = [
-        "timestamp_column",
-        "consumption_file_path",
-        "consumption_value_column",
-        "price_file_path",
-        "price_value_column",
-        "existing_pv_file_path",
-        "existing_pv_value_column",
-        "new_pv_file_path",
-        "new_pv_value_column",
-        "leap_year",
-        "assumed_year",
-        "config_dir",
-    ]
-    for key in keys_to_remove:
+    for key in INPUT_ONLY_KEYS + INTERNAL_KEYS:
         data.pop(key, None)
     log.info("Unused keys removed.")

@@ -142,8 +142,8 @@ class PeakShavingAnalyzer:
         )
 
     def add_storage(self):
-        if self.config.max_inverter_charge:
-            max_cap = pd.Series([self.config.max_inverter_charge, 0], index=["consumption_site", "grid"])
+        if self.config.max_inverter_charge_kw:
+            max_cap = pd.Series([self.config.max_inverter_charge_kw, 0], index=["consumption_site", "grid"])
         else:
             max_cap = None
         self.esm.add(
@@ -155,6 +155,7 @@ class PeakShavingAnalyzer:
                     "energy": -1,
                     "stored_energy": self.config.inverter_efficiency,
                 },
+                locationalEligibility=pd.Series([1, 0], index=["consumption_site", "grid"]),
                 hasCapacityVariable=True,
                 capacityMax=max_cap,
                 investPerCapacity=0,
@@ -188,8 +189,8 @@ class PeakShavingAnalyzer:
             )
         )
 
-        if self.config.max_inverter_discharge:
-            max_cap = pd.Series([self.config.max_inverter_discharge, 0], index=["consumption_site", "grid"])
+        if self.config.max_inverter_discharge_kw:
+            max_cap = pd.Series([self.config.max_inverter_discharge_kw, 0], index=["consumption_site", "grid"])
         else:
             max_cap = None
         self.esm.add(
@@ -198,6 +199,7 @@ class PeakShavingAnalyzer:
                 name="from_storage",
                 physicalUnit="kWh",
                 commodityConversionFactors={"stored_energy": -1, "energy": 1},
+                locationalEligibility=pd.Series([1, 0], index=["consumption_site", "grid"]),
                 hasCapacityVariable=True,
                 capacityMax=max_cap,
                 investPerCapacity=self.config.inverter_cost_per_kw,

@@ -1,0 +1,137 @@
+# Peak Shaving Analyzer - example configuration
+#
+# Copy this file, adjust it to your use case and load it with
+#   psa -c config.yml                       (CLI)
+#   load_yaml_config("config.yml")          (Python)
+#
+# Units are given in square brackets.
+# Only parameters marked as optional or with a note on empty values may be left empty;
+# to use the built-in default of any other parameter, remove the line completely.
+# File paths are resolved relative to the directory you run the analysis from.
+
+###########
+# General #
+###########
+name: example_optimization  # name of the optimization, used to identify results (e.g. in the database)
+optimization_id:            # (optional) id of the optimization; a random UUID is generated if empty
+
+add_storage: true           # whether a battery storage may be built
+allow_additional_pv: false  # whether a new PV system may be built
+
+solver: appsi_highs         # solver passed to pyomo, e.g. appsi_highs (free, default) or gurobi (license required)
+verbose: true               # whether to print progress information
+
+##############
+# Timeseries #
+##############
+# All timeseries are read from .csv files and need to have the same length.
+hours_per_timestep: 0.25    # [h] length of one timestep, e.g. 0.25 for quarter-hourly or 1 for hourly values (required)
+
+# Consumption: average power drawn by the consumption site per timestep.
+consumption_file_path: consumption.csv  # path to .csv file with the consumption (required)
+consumption_value_column: consumption   # [kW] column containing the consumption (default: value)
+
+# (optional) Column with timestamps in the consumption file.
+# If empty, timestamps are created for the last full year, with a leap year detected from the number of timesteps.
+timestamp_column:
+
+# Energy price: either a timeseries from file or a fixed price (see producer_energy_price below).
+price_file_path:            # (optional) path to .csv file with the energy price, negative prices are set to 0
+price_value_column:         # [EUR/kWh] column containing the energy price (default: value)
+overwrite_price_timeseries: false  # if true, the fixed producer_energy_price is used even if a price file is given
+
+###################
+# Economic inputs #
+###################
+producer_energy_price: 0.1665  # [EUR/kWh] fixed energy price from the supplier, used if no price file is given
+# value for 2024 taken from:
+# https://www.bdew.de/service/daten-und-grafiken/bdew-strompreisanalyse/
+# https://de.statista.com/statistik/daten/studie/252029/umfrage/industriestrompreise-inkl-stromsteuer-in-deutschland/
+
+grid_capacity_price: 101.22  # [EUR/(kW*a)] yearly grid fee per kW of peak load (set to 0 to ignore)
+grid_energy_price: 0.0460    # [EUR/kWh] grid fee per kWh drawn from the grid (set to 0 to ignore)
+# mean values updated with historical inflation of cumulative 26.24% from:
+# https://zenodo.org/records/13734730
+
+interest_rate: 2             # [%] interest rate used to calculate annuities of investments
+
+#####################
+# Battery (storage) #
+#####################
+# Only used if add_storage is true.
+storage_cost_per_kwh: 285    # [EUR/kWh] investment cost per kWh of storage capacity
+# taken from: https://docs.nrel.gov/docs/fy25osti/93281.pdf
+
+storage_lifetime: 15         # [a] economic and technical lifetime
+# taken from: "Energiespeicher - Bedarf, Technologien, Integration", Sterner & Stadler 2017
+# https://link.springer.com/book/10.1007/978-3-662-48893-5
+
+storage_cyclic_lifetime: 10000  # [-] number of full charge cycles until the end of life
+
+storage_charge_efficiency: 0.9     # [-] efficiency for charging
+storage_discharge_efficiency: 0.9  # [-] efficiency for discharging
+# round trip efficiency of 0.81 taken from:
+# https://www.sciencedirect.com/science/article/pii/S2352152X23027846
+
+storage_charge_rate: 1       # [1/h] max. charging power relative to storage capacity (C-rate)
+storage_discharge_rate: 1    # [1/h] max. discharging power relative to storage capacity (C-rate)
+# taken from:
+# https://www.sciencedirect.com/science/article/pii/S2590116819300116
+
+max_storage_size_kwh:        # [kWh] max. storage capacity that may be built (empty: unlimited)
+
+######################
+# Battery (inverter) #
+######################
+# Only used if add_storage is true.
+inverter_cost_per_kw: 180    # [EUR/kW] investment cost per kW of inverter power
+# taken from:
+# https://www.sciencedirect.com/science/article/pii/S1876610216310736
+
+inverter_lifetime: 15        # [a] economic and technical lifetime
+# taken from:
+# 10.4229/WCPEC-82022-3DV.1.46 Bucher Joss
+
+inverter_efficiency: 0.95    # [-] efficiency of the inverter
+# taken from:
+# https://www.sciencedirect.com/science/article/pii/S1364032116306712
+
+max_inverter_charge_kw:      # [kW] max. charging power of the inverter (empty: unlimited)
+max_inverter_discharge_kw:   # [kW] max. discharging power of the inverter (empty: unlimited)
+
+######################
+# Existing PV system #
+######################
+pv_system_already_exists: false  # whether a PV system already exists; if false, this section is ignored
+
+# Option 1: generation timeseries of the existing system.
+# The system size is then taken as the maximum of the timeseries.
+existing_pv_file_path:       # (optional) path to .csv file with the generation of the existing system
+existing_pv_value_column:    # [kW] column containing the generation (default: value)
+
+# Option 2: system size and postal code; the generation is then calculated from
+# weather data of the BrightSky API (https://brightsky.dev, Germany only).
+existing_pv_size_kwp:        # (optional) [kWp] size of the existing system
+postal_code:                 # (optional) German postal code of the site, also used for a new PV system
+
+#################
+# New PV system #
+#################
+# Only used if allow_additional_pv is true.
+pv_system_cost_per_kwp: 1250  # [EUR/kWp] investment cost per kWp
+# taken from:
+# https://www.ise.fraunhofer.de/de/veroeffentlichungen/studien/studie-stromgestehungskosten-erneuerbare-energien.html
+
+pv_system_lifetime: 30        # [a] economic and technical lifetime
+# taken from:
+# https://www.mdpi.com/1996-1073/14/14/4278
+
+max_pv_system_size_kwp:       # [kWp] max. size of the new PV system (empty: unlimited)
+
+# Generation profile of the new system, used in this order of priority:
+#   1. the file given below
+#   2. the profile of the existing PV system (if given)
+#   3. weather data from BrightSky for the postal_code given above
+#   4. the average profile of Germany from https://www.renewables.ninja
+new_pv_file_path:             # (optional) path to .csv file with the generation profile
+new_pv_value_column:          # [kW/kWp] column with values from 0 (no generation) to 1 (peak) (default: value)

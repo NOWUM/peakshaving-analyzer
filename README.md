@@ -68,6 +68,15 @@ Use `psa -h` to see the usage of the CLI tool and it's options.
 ### Loading the Configuration
 
 **1. Load from YAML configuration file:**
+
+A documented example configuration with all parameters, their units and sources can be found in [`peakshaving_analyzer/config.example.yml`](peakshaving_analyzer/config.example.yml). You can also write a copy of it to your working directory:
+```python
+from peakshaving_analyzer import create_default_yaml
+
+create_default_yaml("config.yml")
+```
+
+Then load your configuration:
 ```python
 from peakshaving_analyzer import PeakShavingAnalyzer, load_yaml_config
 
