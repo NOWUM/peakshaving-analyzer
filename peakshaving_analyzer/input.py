@@ -140,12 +140,7 @@ def load_oeds_config(
 
     # calculate if consumption is over 2500h full load hours
     full_load_hours = calculate_full_load_hours(data["consumption_timeseries"], data["hours_per_timestep"])
-    is_over_2500h = full_load_hours > 2500
-
-    if is_over_2500h:
-        sql_flh_text = "under"
-    else:
-        sql_flh_text = "over"
+    sql_flh_text = "over" if full_load_hours > 2500 else "under"
 
     if use_given_grid_prices:
         # get capacity_price
