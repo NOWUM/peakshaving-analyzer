@@ -177,6 +177,10 @@ def create_results(config: Config, esm: fn.EnergySystemModel) -> Results:
 
 
 def _get_val_from_summary(esm: fn.EnergySystemModel, model_name: str, index: tuple[str], location) -> float:
+    # components not added to the model (e.g. no storage or new pv) are expected to be missing
+    if index[0] not in esm.componentNames:
+        return 0.0
+
     try:
         return esm.getOptimizationSummary(model_name).loc[index, location]
     except KeyError:
