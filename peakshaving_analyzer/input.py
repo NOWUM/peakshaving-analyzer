@@ -362,10 +362,7 @@ def _read_price_timeseries(data):
     """
     log.info("Reading price timeseries from CSV file.")
     df = pd.read_csv(data["price_file_path"])
-    df.rename(
-        columns={data.get("price_value_column") or "value": "grid"},
-        inplace=True,
-    )
+    df = df.rename(columns={data.get("price_value_column") or "value": "grid"})
     df["consumption_site"] = 0
     df.loc[df["grid"] < 0, "grid"] = 0  # set negative prices to zero
     log.info("Price timeseries successfully read and processed.")
@@ -386,7 +383,7 @@ def _load_pv_timeseries(data):
         # load from CSV if provided
         if data.get("existing_pv_file_path"):
             pv_gen = pd.read_csv(data["existing_pv_file_path"])[data.get("existing_pv_value_column") or "value"]
-            pv_gen.rename("consumption_site", inplace=True)
+            pv_gen = pv_gen.rename("consumption_site")
             data["existing_pv_size_kwp"] = pv_gen.max()  # set existing system size
             pv_gen = pv_gen / pv_gen.max()  # scale to values from 0 to 1
             log.info("existing pv generation timeseries loaded")
@@ -412,7 +409,7 @@ def _load_pv_timeseries(data):
         # load from csv if provided
         if data.get("new_pv_file_path"):
             pv_gen = pd.read_csv(data["new_pv_file_path"])[data.get("new_pv_value_column") or "value"]
-            pv_gen.rename("consumption_site", inplace=True)
+            pv_gen = pv_gen.rename("consumption_site")
             log.info("existing pv generation timeseries loaded")
 
         # use existing curve if given
@@ -453,7 +450,7 @@ def _fetch_pv_from_brighsky(data) -> pd.Series:
     log.info("PV timeseries data fetched successfully.")
 
     # rename to location in ESM, add grid column with no operation possible
-    df.rename(columns={"solar": "consumption_site"}, inplace=True)
+    df = df.rename(columns={"solar": "consumption_site"})
 
     # resample to match hours per timestep
     if data["hours_per_timestep"] != 1:
@@ -479,11 +476,11 @@ def _fetch_pv_default(data) -> pd.Series:
     df["time"] = pd.to_datetime(df["time"])
     df = df[df["time"].dt.year == data["assumed_year"]].reset_index(drop=True)
 
-    df.drop(columns="time", inplace=True)
-    df.rename(columns={"NATIONAL": "consumption_site"}, inplace=True)
+    df = df.drop(columns="time")
+    df = df.rename(columns={"NATIONAL": "consumption_site"})
     df["grid"] = 0
 
-    df.fillna(0, inplace=True)
+    df = df.fillna(0)
 
     # resample to match hours per timestep
     if data["hours_per_timestep"] != 1:
@@ -509,36 +506,36 @@ def _resample_dataframe(df: pd.DataFrame, hours_per_timestep: float, assumed_yea
 
     log.info("Resampling pv timeseries to match your specifications")
 
-    df["timestamp"] = pd.date_range(start=f"{assumed_year}-01-01", periods=len(df), freq="H")
+    df["timestamp"] = pd.date_range(start=f"{assumed_year}-01-01", periods=len(df), freq="h")
 
     # upsample
     if hours_per_timestep < 1:
         # set index as needed for upsamling
-        df.set_index("timestamp", inplace=True)
+        df = df.set_index("timestamp")
 
         # upsample using forward filling
-        df = df.resample(rule=f"{hours_per_timestep}H", origin="start_day").ffill()
+        df = df.resample(rule=f"{hours_per_timestep}h", origin="start_day").ffill()
 
-        # the last three quarter hours are missing as original timeseries ends on
-        # Dec. 12th 23:00 and not 24:00 / Dec. 13th 00:00
+        # the last timesteps of the year are missing as the original timeseries ends on
+        # Dec. 31st 23:00 and not 24:00 / Jan. 1st 00:00
         # so we reindex to include the missing timestamps
         df = df.reindex(
             labels=pd.date_range(
                 start=f"{assumed_year}",
                 periods=n_timesteps,
-                freq=f"{hours_per_timestep}H",
+                freq=f"{hours_per_timestep}h",
             )
         )
 
         # and fill the newly created timestamps
-        df.fillna(method="ffill", inplace=True)
+        df = df.ffill()
 
     # downsample
     else:
         # resample
-        df = df.resample(rule=f"{hours_per_timestep}H", on="timestamp").mean()
+        df = df.resample(rule=f"{hours_per_timestep}h", on="timestamp").mean()
 
-    df.reset_index(drop=True, inplace=True)
+    df = df.reset_index(drop=True)
 
     log.info("Successfully resampled pv timeseries.")
 
@@ -550,7 +547,7 @@ def _pv_dataframe_from_series(s: pd.Series) -> pd.DataFrame:
     df["consumption_site"] = s.copy()
     df["grid"] = 0
 
-    df.fillna(0, inplace=True)
+    df = df.fillna(0)
 
     return df
 
