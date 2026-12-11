@@ -537,24 +537,24 @@ def _pv_dataframe_from_series(s: pd.Series) -> pd.DataFrame:
 
 def _check_timeseries_length(data):
     """
-    Check if the length of the consumption and price timeseries matches the expected number of timesteps.
+    Check if the length of all given timeseries matches the expected number of timesteps.
 
     Raises:
-        ValueError: If the length of the timeseries does not match.
+        ValueError: If the length of a timeseries does not match.
     """
     log.info("Checking length of timeseries.")
-    if len(data["consumption_timeseries"]) != data["n_timesteps"]:
-        msg = "Length of consumption timeseries does not match expected number of timesteps. "
-        msg += f"Expected number of timesteps: {len(data['n_timesteps'])}, given timesteps: {len(data['consumption_timeseries'])}"
-        raise ValueError(msg)
-    if len(data["price_timeseries"]) != data["n_timesteps"]:
-        msg = "Length of price timeseries does not match expected number of timesteps. "
-        msg += f"Expected number of timesteps: {data['n_timesteps']}, given timesteps: {len(data['price_timeseries'])}"
-        raise ValueError(msg)
-    if "new_pv_generation_timeseries" in data and len(data["new_pv_generation_timeseries"]) != data["n_timesteps"]:
-        msg = "Length of pv timeseries does not match expected number of timesteps. "
-        msg += f"Expected number of timesteps: {data['n_timesteps']}, given timesteps: {len(data['new_pv_generation_timeseries'])}"
-        raise ValueError(msg)
+    timeseries_to_check = {
+        "consumption": "consumption_timeseries",
+        "price": "price_timeseries",
+        "existing pv": "existing_pv_generation_timeseries",
+        "new pv": "new_pv_generation_timeseries",
+    }
+    for description, key in timeseries_to_check.items():
+        timeseries = data.get(key)
+        if timeseries is not None and len(timeseries) != data["n_timesteps"]:
+            msg = f"Length of {description} timeseries does not match expected number of timesteps. "
+            msg += f"Expected number of timesteps: {data['n_timesteps']}, given timesteps: {len(timeseries)}"
+            raise ValueError(msg)
     log.info("Timeseries length check passed.")
 
 
