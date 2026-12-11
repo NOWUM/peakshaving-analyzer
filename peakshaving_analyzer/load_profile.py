@@ -59,7 +59,7 @@ class LoadProfileAnalyzer:
 
         return stats
 
-    def plot_load_duration_curve(self):
+    def plot_load_duration_curve(self, show: bool = True):
         ts_df = self.timeseries_to_df()
 
         fig = px.line(
@@ -70,17 +70,21 @@ class LoadProfileAnalyzer:
         )
         fig.update_layout(xaxis_title="Number of times", yaxis_title="Load in kW")
 
-        fig.show()
+        if show:
+            fig.show()
+        return fig
 
-    def plot_load_histogram(self):
+    def plot_load_histogram(self, show: bool = True):
         ts_df = self.timeseries_to_df()
 
         fig = px.histogram(data_frame=ts_df, x="consumption_kw", title="Histogram of load")
         fig.update_layout(xaxis_title="Load in kW")
 
-        fig.show()
+        if show:
+            fig.show()
+        return fig
 
-    def plot_load_box(self):
+    def plot_load_box(self, show: bool = True):
         ts_df = self.timeseries_to_df()
 
         fig = px.box(
@@ -90,4 +94,6 @@ class LoadProfileAnalyzer:
         )
         fig.update_layout(xaxis_title="Load in kW")
 
-        fig.show()
+        if show:
+            fig.show()
+        return fig

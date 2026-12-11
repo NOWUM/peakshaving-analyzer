@@ -123,6 +123,19 @@ psa = PeakShavingAnalyzer(config=config)
 results = psa.optimize(solver="your_prefered_solver")
 ```
 
+### Summary of the results
+
+The summary compares the optimized site with the reference without measures (no storage and no new PV system, an existing PV system is kept): peak load, built systems, yearly costs, investment and simple payback period.
+```python
+results = psa.optimize()
+results.print_summary()
+
+# key figures as dictionary, e.g. for further processing
+summary = results.summary_dict()
+```
+
+The CLI prints this summary by default.
+
 ### Saving Results
 
 Results objects can be printed to std-out, written to file (.csv, .yaml, .json) or converted to python objects.
@@ -166,15 +179,26 @@ results_dict = results.to_dict()
 results_dataframe = results.to_dataframe()
 ```
 
-**4. Plot the resulting timeseries:**
-
-The resulting timeseries (storage charging / discharging, state of charge, PV generation, grid usage, ...) can be easily plotted:
+**4. Plot the results:**
 
 ```python
 results = psa.optimize()
+
+# comparison with the reference without measures
+results.plot_load_duration_curve()  # grid usage with and without measures
+results.plot_costs()                # yearly costs with and without measures
+results.plot_peak_day()             # power flows on the day with the highest peak load
+
+# resulting timeseries
 results.plot_timeseries()
 results.plot_consumption_timeseries()
 results.plot_storage_timeseries()
+```
+
+All plot functions return the plotly figure. Use `show=False` to only create it, e.g. to save it:
+```python
+fig = results.plot_costs(show=False)
+fig.write_html("costs.html")
 ```
 
 For more details on configuration, see the example files in the `examples` directory.

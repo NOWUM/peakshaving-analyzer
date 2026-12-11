@@ -27,6 +27,10 @@ class IOHandler:
                 if not isinstance(v, (pd.Series | pd.DataFrame | pd.DatetimeIndex | list))
             }
 
+    def to_dataframe(self) -> pd.DataFrame:
+        """Returns all values except the timeseries as a dataframe with one row."""
+        return pd.DataFrame([self.to_dict(include_timeseries=False)])
+
     def to_json(self, path: str | Path):
         with open(path, "w") as f:
             json.dump(self.to_dict(include_timeseries=False), f, indent=4)
@@ -36,23 +40,30 @@ class IOHandler:
             yaml.safe_dump(self.to_dict(include_timeseries=False), f, sort_keys=False)
 
     def _plot(
-        self, cols_to_plot: list[str] | None = None, xaxis_title: str | None = None, yaxis_title: str | None = None
+        self,
+        cols_to_plot: list[str] | None = None,
+        xaxis_title: str | None = None,
+        yaxis_title: str | None = None,
+        show: bool = True,
     ):
         ts_df = self.timeseries_to_df()
 
-        if "timestamp" in ts_df.columns:
-            x = ts_df["timestamp"]
-        elif "datetime" in ts_df.columns:
-            x = ts_df["datetime"]
-        else:
-            x = ts_df.index
+        time_columns = [col for col in ("timestamp", "datetime") if col in ts_df.columns]
+        x = ts_df.index
+        for col in time_columns:
+            if ts_df[col].notna().all():
+                x = ts_df[col]
+                break
 
         if not cols_to_plot:
-            cols_to_plot = ts_df.columns.tolist()
+            cols_to_plot = [col for col in ts_df.columns if col not in time_columns]
 
         fig = px.line(ts_df, x=x, y=cols_to_plot)
-        fig.update_layout(xaxis_title=xaxis_title, yaxis_title=yaxis_title)
-        fig.show()
+        fig.update_layout(xaxis_title=xaxis_title, yaxis_title=yaxis_title, template="plotly_white")
 
-    def plot_timeseries(self):
-        self._plot()
+        if show:
+            fig.show()
+        return fig
+
+    def plot_timeseries(self, show: bool = True):
+        return self._plot(show=show)

@@ -56,7 +56,7 @@ def cli():
         results.to_json(args.output)
         print(f"Results saved to {args.output} (JSON)")
     else:
-        results.print(include_timeseries=args.output_timeseries)
+        results.print_summary()
 
     if args.output_timeseries:
         if args.output_timeseries.endswith(".csv"):

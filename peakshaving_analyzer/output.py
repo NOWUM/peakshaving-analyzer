@@ -7,9 +7,11 @@ import fine as fn
 import pandas as pd
 import plotly.graph_objects as go
 import sqlalchemy
+from plotly.subplots import make_subplots
 
-from peakshaving_analyzer import Config
+from peakshaving_analyzer import Config, plots
 from peakshaving_analyzer.common import IOHandler
+from peakshaving_analyzer.summary import create_summary, format_summary
 
 log = logging.getLogger(__name__)
 
@@ -58,8 +60,17 @@ class Results(IOHandler):
     total_annuity_eur: float | None = None
     total_invest_eur: float | None = None
 
+    # reference without measures (no storage, no new pv, existing pv is kept)
+    reference_grid_usage_kw: pd.Series | None = None
+    reference_peak_kw: float | None = None
+    reference_energy_costs_eur: float | None = None
+    reference_grid_energy_costs_eur: float | None = None
+    reference_grid_capacity_costs_eur: float | None = None
+    reference_total_yearly_costs_eur: float | None = None
+
     # timestamps
     timestamps: list | None = None
+    hours_per_timestep: float | None = None
 
     def timeseries_to_df(self):
         df = pd.DataFrame()
@@ -74,6 +85,7 @@ class Results(IOHandler):
         df["new_pv_generation_kw"] = self.new_pv_generation_kw
         df["consumption_kw"] = self.consumption_kw
         df["energy_price_eur"] = self.energy_price_eur
+        df["reference_grid_usage_kw"] = self.reference_grid_usage_kw
 
         return df
 
@@ -102,49 +114,71 @@ class Results(IOHandler):
             df["optimization_id"] = self.optimization_id
             df.to_sql(name=timeseries_table_name, schema=schema, con=connection, if_exists="append", index=False)
 
-    def plot_storage_timeseries(self):
-        fig = go.Figure()
+    def summary_dict(self) -> dict:
+        """Key figures of the optimization compared to the reference without measures."""
+        return create_summary(self)
 
+    def summary(self) -> str:
+        """Readable summary of the optimization compared to the reference without measures."""
+        return format_summary(create_summary(self))
+
+    def print_summary(self):
+        print(self.summary())
+
+    def plot_load_duration_curve(self, show: bool = True) -> go.Figure:
+        return plots.plot_load_duration_curve(self, show=show)
+
+    def plot_costs(self, show: bool = True) -> go.Figure:
+        return plots.plot_costs(self, show=show)
+
+    def plot_peak_day(self, show: bool = True) -> go.Figure:
+        return plots.plot_peak_day(self, show=show)
+
+    def plot_storage_timeseries(self, show: bool = True) -> go.Figure:
         ts_df = self.timeseries_to_df()
-        if "timestamp" in ts_df.columns:
-            x = ts_df["timestamp"]
-        elif "datetime" in ts_df.columns:
-            x = ts_df["datetime"]
-        else:
-            x = ts_df.index
+        x = ts_df["timestamp"] if ts_df["timestamp"].notna().all() else ts_df.index
 
+        fig = make_subplots(
+            rows=2,
+            cols=1,
+            shared_xaxes=True,
+            vertical_spacing=0.08,
+            subplot_titles=("Charge / discharge in kW", "State of charge in kWh"),
+        )
+        for name, column, dash in [
+            ("Storage discharge", "storage_discharge_kw", "solid"),
+            ("Storage charge", "storage_charge_kw", "dash"),
+        ]:
+            fig.add_trace(
+                go.Scatter(
+                    x=x,
+                    y=ts_df[column],
+                    name=name,
+                    mode="lines",
+                    line=dict(color=plots.STORAGE_COLOR, width=plots.LINE_WIDTH, dash=dash),
+                ),
+                row=1,
+                col=1,
+            )
         fig.add_trace(
             go.Scatter(
                 x=x,
-                y=ts_df["storage_charge_kw"],
-                name="Storage charge (kW)",
+                y=ts_df["storage_soc_kwh"],
+                name="State of charge",
                 mode="lines",
-            )
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=x,
-                y=ts_df["storage_discharge_kw"],
-                name="Storage discharge (kW)",
-                mode="lines",
-            )
-        )
-
-        fig.add_trace(go.Scatter(x=x, y=ts_df["storage_soc_kwh"], name="Storage SOC (kWh)", mode="lines", yaxis="y2"))
-
-        # Layout anpassen
-        fig.update_layout(
-            title="Charge / Discharge (kW) und SOC (kWh)",
-            yaxis=dict(
-                title="Charge / Discharge (kW)",
+                line=dict(color=plots.STORAGE_COLOR, width=plots.LINE_WIDTH),
+                showlegend=False,
             ),
-            yaxis2=dict(title="SOC (kWh)", overlaying="y", side="right"),
-            template="plotly_white",
+            row=2,
+            col=1,
         )
+        fig.update_layout(title=f"Storage operation: {self.name}", template=plots.TEMPLATE, hovermode="x unified")
 
-        fig.show()
+        if show:
+            fig.show()
+        return fig
 
-    def plot_consumption_timeseries(self):
+    def plot_consumption_timeseries(self, show: bool = True) -> go.Figure:
         consumption_columns = [
             "grid_usage_kw",
             "storage_discharge_kw",
@@ -152,7 +186,7 @@ class Results(IOHandler):
             "new_pv_generation_kw",
             "consumption_kw",
         ]
-        self._plot(cols_to_plot=consumption_columns, yaxis_title="Power in kW")
+        return self._plot(cols_to_plot=consumption_columns, yaxis_title="Power in kW", show=show)
 
 
 def create_results(config: Config, esm: fn.EnergySystemModel) -> Results:
@@ -163,9 +197,13 @@ def create_results(config: Config, esm: fn.EnergySystemModel) -> Results:
     data["optimization_id"] = config.optimization_id
     data["name"] = config.name
     data["timestamps"] = config.timestamps
+    data["hours_per_timestep"] = config.hours_per_timestep
 
     _retrieve_timeseries(data, esm=esm, config=config)
     log.info("Retrieved timeseries")
+
+    _calculate_reference(data, config=config)
+    log.info("Calculated reference without measures")
 
     _retrieve_system_sizes(data, esm=esm)
     log.info("Retrieved system sizes")
@@ -174,6 +212,39 @@ def create_results(config: Config, esm: fn.EnergySystemModel) -> Results:
     log.info("Retrieved system costs")
 
     return Results(**data)
+
+
+def _calculate_reference(data: dict, config: Config) -> None:
+    """Calculates grid usage and costs without measures, i.e. without storage and new pv.
+
+    An existing pv system is kept, its generation is used to cover the consumption.
+    Costs are scaled to one year in the same way as in FINE.
+    """
+    consumption_kw = pd.Series(config.consumption_timeseries, dtype=float).reset_index(drop=True)
+
+    if config.pv_system_already_exists and config.existing_pv_generation_timeseries is not None:
+        existing_pv_kw = (
+            config.existing_pv_generation_timeseries["consumption_site"].reset_index(drop=True)
+            * config.existing_pv_size_kwp
+        )
+        grid_usage_kw = (consumption_kw - existing_pv_kw).clip(lower=0)
+    else:
+        grid_usage_kw = consumption_kw
+
+    grid_usage_kwh = grid_usage_kw * config.hours_per_timestep
+    prices = config.price_timeseries["grid"].reset_index(drop=True)
+    number_of_years = config.n_timesteps * config.hours_per_timestep / 8760
+
+    data["reference_grid_usage_kw"] = grid_usage_kw
+    data["reference_peak_kw"] = float(grid_usage_kw.max())
+    data["reference_energy_costs_eur"] = float((grid_usage_kwh * prices).sum() / number_of_years)
+    data["reference_grid_energy_costs_eur"] = float(grid_usage_kwh.sum() * config.grid_energy_price / number_of_years)
+    data["reference_grid_capacity_costs_eur"] = data["reference_peak_kw"] * config.grid_capacity_price
+    data["reference_total_yearly_costs_eur"] = (
+        data["reference_energy_costs_eur"]
+        + data["reference_grid_energy_costs_eur"]
+        + data["reference_grid_capacity_costs_eur"]
+    )
 
 
 def _get_val_from_summary(esm: fn.EnergySystemModel, model_name: str, index: tuple[str], location) -> float:
