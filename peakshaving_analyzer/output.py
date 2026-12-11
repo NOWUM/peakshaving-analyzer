@@ -241,14 +241,12 @@ def _retrieve_timeseries(data: dict[str], esm: fn.EnergySystemModel, config: Con
             / config.hours_per_timestep
         )
 
-        data["storage_soc_kwh"] = (
-            _get_optimum_ts(
-                esm=esm,
-                model_name="StorageModel",
-                variable="stateOfChargeOperationVariablesOptimum",
-                index=("storage", "consumption_site"),
-            )
-            / config.hours_per_timestep
+        # state of charge is already an energy (kWh) in FINE, so no conversion by hours per timestep
+        data["storage_soc_kwh"] = _get_optimum_ts(
+            esm=esm,
+            model_name="StorageModel",
+            variable="stateOfChargeOperationVariablesOptimum",
+            index=("storage", "consumption_site"),
         )
 
     else:

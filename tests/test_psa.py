@@ -183,3 +183,39 @@ def test_existing_pv():
     ts = results.timeseries_to_df()
 
     assert (ts["existing_pv_generation_kw"] == [1, 1, 1]).all()
+
+
+@pytest.mark.parametrize("hours_per_timestep", [1, 0.5, 0.25])
+def test_storage_soc_in_kwh(hours_per_timestep):
+    # one day with base load of 10 kW and a peak of 30 kW from 12:00 to 14:00
+    # high capacity price makes shaving the peak with a storage worthwhile
+    n_timesteps = int(24 / hours_per_timestep)
+    hours = [t * hours_per_timestep for t in range(n_timesteps)]
+    consumption = [30 if 12 <= h < 14 else 10 for h in hours]
+    config = Config(
+        "test_config",
+        consumption_timeseries=pd.Series(consumption),
+        hours_per_timestep=hours_per_timestep,
+        n_timesteps=n_timesteps,
+        price_timeseries=pd.DataFrame({"grid": [0.2] * n_timesteps, "consumption_site": [0] * n_timesteps}),
+        grid_capacity_price=1000,
+        storage_cost_per_kwh=1,
+        inverter_cost_per_kw=1,
+        storage_charge_efficiency=1,
+        storage_discharge_efficiency=1,
+        inverter_efficiency=1,
+    )
+    psa = PeakShavingAnalyzer(config=config)
+    results = psa.optimize()
+    ts = results.timeseries_to_df()
+
+    assert results.storage_capacity_kwh > 0
+
+    # state of charge is an energy and must not exceed the storage capacity, independent of resolution
+    assert ts["storage_soc_kwh"].max() <= results.storage_capacity_kwh + 1e-6
+    assert isclose(ts["storage_soc_kwh"].max(), results.storage_capacity_kwh, rel_tol=1e-6)
+
+    # change of state of charge must match charged and discharged energy (efficiencies are 1)
+    soc_change = ts["storage_soc_kwh"].shift(-1) - ts["storage_soc_kwh"]
+    energy_flow = (ts["storage_charge_kw"] - ts["storage_discharge_kw"]) * hours_per_timestep
+    assert ((soc_change - energy_flow).iloc[:-1].abs() < 1e-6).all()
