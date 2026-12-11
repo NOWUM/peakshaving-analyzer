@@ -144,7 +144,7 @@ results.timeseries_to_json("timeseries.json")
 
 
 **2. Save to database (TimescaleDB):**
-If you use the Docker environment, results are automatically written to TimescaleDB. You can also trigger saving explicitly:
+Results can be written to a database, e.g. the TimescaleDB of the Docker environment. By default, they are written to the tables `overview` and `timeseries` in the schema `output`, which are used by the provided Grafana dashboards:
 ```python
 results = psa.optimize()
 results.to_sql(connection="your/database/uri")

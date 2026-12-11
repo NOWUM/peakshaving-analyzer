@@ -91,7 +91,7 @@ class Results(IOHandler):
         include_timeseries: bool = True,
         overview_table_name: str = "overview",
         timeseries_table_name: str = "timeseries",
-        schema: str = "public",
+        schema: str = "output",
     ) -> None:
         df = pd.DataFrame([self.to_dict(include_timeseries=False)])
         df.to_sql(name=overview_table_name, schema=schema, con=connection, if_exists="append", index=False)
