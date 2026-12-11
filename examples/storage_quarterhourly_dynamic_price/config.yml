@@ -23,7 +23,7 @@ timestamp_column:
 consumption_file_path: consumption.csv   # file path where consumption is stored as .csv
 consumption_value_column: consumption                       # name of the column where consumption is provided
 
-price_file_path: .price.csv      # file path where prices are stored as .csv
+price_file_path: price.csv       # file path where prices are stored as .csv
 price_value_column: price                           # name of the column where prices are provided
 
 postal_code:    # postal code for automtic pv generation calculation, leave empty for own timeseries

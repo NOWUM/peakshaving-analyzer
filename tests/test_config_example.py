@@ -109,3 +109,23 @@ def test_check_timeseries_length(key):
     data[key] = pd.Series([1] * 3)
     with pytest.raises(ValueError, match="Expected number of timesteps: 4, given timesteps: 3"):
         _check_timeseries_length(data)
+
+
+def test_relative_file_paths_are_resolved_relative_to_config(tmp_path, monkeypatch):
+    config_dir = tmp_path / "config"
+    (config_dir / "data").mkdir(parents=True)
+    pd.DataFrame({"consumption": [1, 2, 3, 4]}).to_csv(config_dir / "data" / "consumption.csv", index=False)
+    pd.DataFrame({"price": [0.1, 0.2, 0.3, 0.4]}).to_csv(config_dir / "data" / "price.csv", index=False)
+
+    data = _read_example()
+    data["consumption_file_path"] = "data/consumption.csv"
+    data["price_file_path"] = "data/price.csv"
+    data["price_value_column"] = "price"
+    (config_dir / "config.yml").write_text(yaml.safe_dump(data))
+
+    # load from a different working directory
+    monkeypatch.chdir(tmp_path)
+    config = load_yaml_config("config/config.yml")
+
+    assert config.consumption_timeseries.tolist() == [1, 2, 3, 4]
+    assert config.price_timeseries["grid"].tolist() == [0.1, 0.2, 0.3, 0.4]

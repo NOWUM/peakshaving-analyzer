@@ -7,7 +7,7 @@
 # Units are given in square brackets.
 # Only parameters marked as optional or with a note on empty values may be left empty;
 # to use the built-in default of any other parameter, remove the line completely.
-# File paths are resolved relative to the directory you run the analysis from.
+# Relative file paths are resolved relative to the directory of this configuration file.
 
 ###########
 # General #

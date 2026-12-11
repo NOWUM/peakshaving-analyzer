@@ -29,6 +29,14 @@ INPUT_ONLY_KEYS = [
     "new_pv_value_column",
 ]
 
+# keys containing file paths, which are resolved relative to the configuration file
+FILE_PATH_KEYS = [
+    "consumption_file_path",
+    "price_file_path",
+    "existing_pv_file_path",
+    "new_pv_file_path",
+]
+
 # keys created internally by the loaders, removed before creating the Config
 INTERNAL_KEYS = [
     "leap_year",
@@ -55,6 +63,8 @@ def load_yaml_config(config_file_path: Path | str, test_mode: bool = False) -> C
 
     # set config dir var
     data["config_dir"] = config_path.parent
+
+    _resolve_file_paths(data)
 
     _check_minimum_inputs(data)
 
@@ -171,6 +181,16 @@ def load_oeds_config(
     _remove_unused_keys(data)
 
     return Config(**data)
+
+
+def _resolve_file_paths(data):
+    """Resolves relative file paths relative to the directory of the configuration file."""
+    for key in FILE_PATH_KEYS:
+        if data.get(key):
+            path = Path(data[key])
+            if not path.is_absolute():
+                path = data["config_dir"] / path
+            data[key] = path
 
 
 def _check_unknown_keys(data):
