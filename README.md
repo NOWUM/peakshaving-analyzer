@@ -186,14 +186,24 @@ results = psa.optimize()
 
 # comparison with the reference without measures
 results.plot_load_duration_curve()  # grid usage with and without measures
-results.plot_costs()                # yearly costs with and without measures
-results.plot_peak_day()             # power flows on the day with the highest peak load
+results.plot_costs()  # yearly costs with and without measures
+results.plot_peak_day()  # power flows on the day with the highest peak load
 
 # resulting timeseries
 results.plot_timeseries()
 results.plot_consumption_timeseries()
 results.plot_storage_timeseries()
 ```
+
+**5. Create an HTML report:**
+
+A single HTML file with the summary and the interactive figures, which can be opened in any browser and shared:
+```python
+results = psa.optimize()
+results.to_html("report.html")
+```
+
+The report also works offline, as plotly.js is embedded (about 4 MB). Use `include_plotlyjs="cdn"` for a smaller file that loads plotly.js from the internet. With the CLI, use `psa -c config.yml --report report.html`.
 
 All plot functions return the plotly figure. Use `show=False` to only create it, e.g. to save it:
 ```python

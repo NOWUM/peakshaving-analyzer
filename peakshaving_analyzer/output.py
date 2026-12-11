@@ -9,7 +9,7 @@ import plotly.graph_objects as go
 import sqlalchemy
 from plotly.subplots import make_subplots
 
-from peakshaving_analyzer import Config, plots
+from peakshaving_analyzer import Config, plots, report
 from peakshaving_analyzer.common import IOHandler
 from peakshaving_analyzer.summary import create_summary, format_summary
 
@@ -124,6 +124,16 @@ class Results(IOHandler):
 
     def print_summary(self):
         print(self.summary())
+
+    def to_html(self, path: str | Path, include_plotlyjs: bool | str = True) -> Path:
+        """Writes a self-contained HTML report with summary and interactive figures.
+
+        Args:
+            path (str | Path): Path of the HTML file.
+            include_plotlyjs (bool | str): True embeds plotly.js, so the report also works offline
+                (adds about 4 MB). "cdn" loads it from the internet instead.
+        """
+        return report.write_html_report(self, path, include_plotlyjs=include_plotlyjs)
 
     def plot_load_duration_curve(self, show: bool = True) -> go.Figure:
         return plots.plot_load_duration_curve(self, show=show)

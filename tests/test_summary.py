@@ -89,3 +89,13 @@ def test_to_dataframe():
 
     assert len(df) == 1
     assert df.loc[0, "reference_peak_kw"] == 30
+
+
+def test_html_report(tmp_path):
+    results = PeakShavingAnalyzer(config=_config()).optimize()
+    path = results.to_html(tmp_path / "report.html", include_plotlyjs="cdn")
+
+    content = path.read_text(encoding="utf-8")
+    assert "Peak shaving analysis: test_config" in content
+    assert "Peak load reduction" in content
+    assert content.count("plotly-graph-div") == 3

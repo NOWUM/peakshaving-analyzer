@@ -20,6 +20,7 @@ def cli():
         default=None,
         help="Path to save resulting timeseries to (not saving if not provided)",
     )
+    parser.add_argument("--report", type=str, default=None, help="Path to save an HTML report to (optional)")
     parser.add_argument("-v", "--verbose", help="Whether to print progress or not", action="store_true")
 
     argcomplete.autocomplete(parser)
@@ -57,6 +58,10 @@ def cli():
         print(f"Results saved to {args.output} (JSON)")
     else:
         results.print_summary()
+
+    if args.report:
+        results.to_html(args.report)
+        print(f"Report saved to {args.report} (HTML)")
 
     if args.output_timeseries:
         if args.output_timeseries.endswith(".csv"):
