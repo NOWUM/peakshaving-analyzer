@@ -219,3 +219,25 @@ def test_storage_soc_in_kwh(hours_per_timestep):
     soc_change = ts["storage_soc_kwh"].shift(-1) - ts["storage_soc_kwh"]
     energy_flow = (ts["storage_charge_kw"] - ts["storage_discharge_kw"]) * hours_per_timestep
     assert ((soc_change - energy_flow).iloc[:-1].abs() < 1e-6).all()
+
+
+@pytest.mark.parametrize("interest_rate", [0, 2, 10])
+def test_capacity_price_without_interest(interest_rate):
+    # the capacity price is a yearly fee, so the interest rate must not change it
+    config = Config(
+        "test_config",
+        consumption_timeseries=[10] * 4,
+        hours_per_timestep=1,
+        n_timesteps=4,
+        price_timeseries=pd.DataFrame({"grid": [0] * 4, "consumption_site": [0] * 4}),
+        add_storage=False,
+        grid_capacity_price=100,
+        grid_energy_price=0,
+        interest_rate=interest_rate,
+    )
+    psa = PeakShavingAnalyzer(config=config)
+    results = psa.optimize()
+
+    assert isclose(results.grid_capacity_costs_eur, 1000)
+    # reported costs have to match the costs used in the optimization
+    assert isclose(results.total_yearly_costs_eur, psa.esm.pyM.Obj())

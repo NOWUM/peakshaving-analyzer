@@ -107,7 +107,8 @@ class PeakShavingAnalyzer:
                 hasCapacityVariable=True,
                 investPerCapacity=self.config.grid_capacity_price,
                 opexPerOperation=self.config.grid_energy_price,
-                interestRate=self.config.interest_rate / 100,
+                # the capacity price is a yearly fee, not an investment, so no interest is paid on it
+                interestRate=0,
                 economicLifetime=1,
                 technicalLifetime=1,
             )
