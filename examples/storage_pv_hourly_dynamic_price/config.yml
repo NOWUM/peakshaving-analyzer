@@ -1,103 +1,65 @@
-###########################
-# optimization_parameters #
-###########################:
-name: storage_pv_hourly_dynamic_price    # name of the optimization
+# Example: Battery storage and new PV system, hourly consumption, dynamic energy price
+#
+# Run from the repository root with:
+#   python examples/storage_pv_hourly_dynamic_price/main.py
+#
+# Units are given in square brackets. Relative file paths are resolved relative to this file.
+# All available parameters are documented in peakshaving_analyzer/config.example.yml.
 
-hours_per_timestep: 1    # 1 hour timesteps
+###########
+# General #
+###########
+name: storage_pv_hourly_dynamic_price
 
-add_storage: True   # wether to add storage to optimization or not
-allow_additional_pv: True    # wether to add pv system to optimization or not
+add_storage: true
+allow_additional_pv: true
 
-auto_opt: False    # Wether to automatically start optizmization or not
-solver: "gurobi"
-
-verbose: True   # Wether to print optimization progress or not
+solver: gurobi
+verbose: true
 
 ##############
-# timeseries #
+# Timeseries #
 ##############
-# name of the column where timestamps are provided (should be equal in all files)
-# can be set to None if timestamps are not provided, we will then assume timestamps based on pattern
-timestamp_column:
+hours_per_timestep: 1   # [h] 1 for hourly values
 
-consumption_file_path: consumption.csv   # file path where consumption is stored as .csv
-consumption_value_column: consumption                       # name of the column where consumption is provided
+consumption_file_path: consumption.csv
+consumption_value_column: consumption   # [kW]
 
-price_file_path: price.csv      # file path where prices are stored as .csv
-price_value_column: price                            # name of the column where prices are provided
+price_file_path: price.csv
+price_value_column: price               # [EUR/kWh]
 
-postal_code: 52066   # postal code for automtic pv generation calculation, leave empty for own timeseries
-# if not provided, pv generation will be calculated with the following parameters
-# value column needs to contain values from 0 (no pv generation) to 1 (max pv generation)
-new_pv_file_path: # file path where pv generation is stored as .csv
-new_pv_value_column:                                   # name of the column where pv generation is provided
+###################
+# Economic inputs #
+###################
+grid_capacity_price: 130       # [EUR/(kW*a)] yearly grid fee per kW of peak load
+grid_energy_price: 0.046       # [EUR/kWh] grid fee per kWh drawn from the grid
+interest_rate: 3               # [%]
 
-################################
-# storage (battery) parameters #
-################################
-storage_lifetime: 15    # storage lifetime in years
-# taken from:
-# "Energiespeicher - Bedarf, Technologien, Integration", Stadler Sterner 2017
-
-storage_cost_per_kwh: 145   # storage capacity cost in euro per kwh capacity
+#####################
+# Battery (storage) #
+#####################
+storage_cost_per_kwh: 145           # [EUR/kWh]
 # taken from:
 # https://www.pem.rwth-aachen.de/cms/pem/der-lehrstuhl/presse-medien/aktuelle-meldungen/~bexlow/battery-monitor-2023-nachfrage-waechst/
 
-max_storage_size_kwh:     # maximum available storage size in kWh (leave empty for infinite size)
+storage_lifetime: 15                # [a]
+storage_charge_efficiency: 0.9      # [-]
+storage_discharge_efficiency: 0.9   # [-]
+storage_charge_rate: 1              # [1/h]
+storage_discharge_rate: 1           # [1/h]
 
-storage_charge_efficiency: 0.9      # efficiency for charging storage
-storage_discharge_efficiency: 0.9   # efficiency for discharging storage
-# for round trip efficiency of 0.81
-# taken from:
-# https://www.sciencedirect.com/science/article/pii/S2352152X23027846
+######################
+# Battery (inverter) #
+######################
+inverter_cost_per_kw: 180   # [EUR/kW]
+inverter_lifetime: 15       # [a]
+inverter_efficiency: 0.95   # [-]
 
-storage_charge_rate: 1      #
-storage_discharge_rate: 1   #
-# taken from:
-# https://www.sciencedirect.com/science/article/pii/S2590116819300116
+#################
+# New PV system #
+#################
+pv_system_cost_per_kwp: 1250   # [EUR/kWp]
+pv_system_lifetime: 30         # [a]
 
-#################################
-# storage (inverter) parameters #
-#################################
-inverter_efficiency: 0.95   # efficiency of the storage inverter
-# taken from:
-# https://www.sciencedirect.com/science/article/pii/S1364032116306712
-
-inverter_lifetime: 15   # storage inverter lifetime in years
-# taken from:
-# 10.4229/WCPEC-82022-3DV.1.46 Bucher Joss
-
-inverter_cost_per_kw: 180   # storage inverter cost in euro per kw
-# taken from:
-# https://www.sciencedirect.com/science/article/pii/S1876610216310736
-
-
-########################
-# PV system parameters #
-########################
-pv_system_lifetime: 30    # pv system lifetime in years
-# taken from:
-# https://www.mdpi.com/1996-1073/14/14/4278
-
-pv_system_cost_per_kwp: 1250    # pv system cost in euro per kWpeak
-# taken from:
-# https://www.ise.fraunhofer.de/de/veroeffentlichungen/studien/studie-stromgestehungskosten-erneuerbare-energien.html
-
-pv_system_kwp_per_m2: 0.4   # energy obtainable per area in kWpeak per m²
-max_pv_system_size_kwp:   # maximum available pv system size in kWpeak (leave empty for infinite size)
-
-#######################
-# economic parameters #
-#######################
-overwrite_price_timeseries: False       # Wether to overwrite price timeseries or not
-producer_energy_price: 0.15 # €/kWh     # energy price if sourced from supplier
-# value for 2024 taken from:
-# https://www.bdew.de/service/daten-und-grafiken/bdew-strompreisanalyse/
-# https://de.statista.com/statistik/daten/studie/252029/umfrage/industriestrompreise-inkl-stromsteuer-in-deutschland/
-
-grid_capacity_price: 130      # capacity price in euro to be paid yearly
-grid_energy_price: 0.0460     # energy price in euro per kwh to be paid per kwh source from grid
-# mean updated with historical inflation of cumulative 26.24% from:
-# https://zenodo.org/records/13734730
-
-interest_rate: 3    # interes rate in %
+# generation profile is calculated from weather data of the BrightSky API for this postal code
+postal_code: 52066
