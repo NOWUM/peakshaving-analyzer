@@ -104,6 +104,17 @@ config_dict = {
 config = Config(config_dict)
 ```
 
+### Analyze the load profile
+
+Before optimizing, the `LoadProfileAnalyzer` gives an overview of the load profile, e.g. peak load, total consumption and full load hours, as well as load duration curve, histogram and box plot:
+```python
+from peakshaving_analyzer import LoadProfileAnalyzer
+
+lpa = LoadProfileAnalyzer(config)
+stats = lpa.calculate_statistics(print_out=True)
+lpa.plot_load_duration_curve()
+```
+
 ### Initialize the Peakshaving Analyzer and run it:
 
 Running the `optimize()` method will return a `Results` object.

@@ -1,16 +1,35 @@
 import logging
 
+import pandas as pd
 import plotly.express as px
-import plotly.graph_objects as go
-from statsmodels.tsa import seasonal
 
 from peakshaving_analyzer.config import Config
 
 log = logging.getLogger(__name__)
 
 
-class TimeseriesAnalyzer:
-    """Analysis helpers that operate on a `Config` instance.
+def calculate_full_load_hours(consumption_kw: pd.Series, hours_per_timestep: float) -> float:
+    """Calculates the full load hours (Benutzungsstunden) of a load profile.
+
+    Full load hours are the total consumed energy divided by the peak load, i.e. the number of hours
+    the site would need to run at peak load to consume the same energy.
+
+    Args:
+        consumption_kw (pd.Series): Load profile in kW.
+        hours_per_timestep (float): Length of one timestep in hours.
+
+    Returns:
+        float: Full load hours in h, 0 if the peak load is not positive.
+    """
+    peak_load_kw = consumption_kw.max()
+    if peak_load_kw <= 0:
+        return 0.0
+
+    return consumption_kw.sum() * hours_per_timestep / peak_load_kw
+
+
+class LoadProfileAnalyzer:
+    """Statistics and plots of the load profile contained in a `Config`.
 
     This keeps plotting and statistics out of the pure dataclass.
     """
@@ -22,16 +41,17 @@ class TimeseriesAnalyzer:
         return self.config.timeseries_to_df()
 
     def calculate_statistics(self, print_out: bool = False) -> dict[str, float]:
-        ts_df = self.timeseries_to_df()
+        consumption_kw = self.timeseries_to_df()["consumption_kw"]
         stats = {}
 
-        stats["min_load_kw"] = ts_df["consumption_kw"].min()
-        stats["max_load_kw"] = ts_df["consumption_kw"].max()
-        stats["mean_load_kw"] = ts_df["consumption_kw"].mean()
-        stats["median_load_kw"] = ts_df["consumption_kw"].median()
-        stats["variance"] = ts_df["consumption_kw"].var()
-        stats["std"] = ts_df["consumption_kw"].std()
-        stats["total_consumption_kwh"] = ts_df["consumption_kw"].sum() * self.config.hours_per_timestep
+        stats["min_load_kw"] = consumption_kw.min()
+        stats["max_load_kw"] = consumption_kw.max()
+        stats["mean_load_kw"] = consumption_kw.mean()
+        stats["median_load_kw"] = consumption_kw.median()
+        stats["variance"] = consumption_kw.var()
+        stats["std"] = consumption_kw.std()
+        stats["total_consumption_kwh"] = consumption_kw.sum() * self.config.hours_per_timestep
+        stats["full_load_hours_h"] = calculate_full_load_hours(consumption_kw, self.config.hours_per_timestep)
 
         if print_out:
             for key, value in stats.items():
@@ -69,32 +89,5 @@ class TimeseriesAnalyzer:
             title="Boxplot of load",
         )
         fig.update_layout(xaxis_title="Load in kW")
-
-        fig.show()
-
-    def seasonal_decompose(self) -> seasonal.DecomposeResult:
-        ts_df = self.timeseries_to_df()
-        ts_df.index = self.config.timestamps.copy()
-
-        decompose_result = seasonal.seasonal_decompose(x=ts_df["consumption_kw"])
-
-        return decompose_result
-
-    def plot_seasonal_decompose(self):
-        decompose_result = self.seasonal_decompose()
-
-        fig = go.Figure()
-        for var in ["seasonal", "trend", "resid"]:
-            fig.add_scatter(
-                x=self.config.timestamps,
-                y=getattr(decompose_result, var),
-                name=var,
-            )
-
-        fig.update_layout(
-            title="Seasonal decomposition",
-            xaxis_title="Time",
-            yaxis_title="Load in kW",
-        )
 
         fig.show()

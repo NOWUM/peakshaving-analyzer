@@ -12,6 +12,7 @@ import sqlalchemy
 import yaml
 
 from peakshaving_analyzer.config import Config
+from peakshaving_analyzer.load_profile import calculate_full_load_hours
 
 log = logging.getLogger(__name__)
 
@@ -138,7 +139,8 @@ def load_oeds_config(
     _load_pv_timeseries(data)
 
     # calculate if consumption is over 2500h full load hours
-    is_over_2500h = (data["consumption_timeseries"].sum() / 4) / data["consumption_timeseries"].max() > 2500
+    full_load_hours = calculate_full_load_hours(data["consumption_timeseries"], data["hours_per_timestep"])
+    is_over_2500h = full_load_hours > 2500
 
     if is_over_2500h:
         sql_flh_text = "under"
